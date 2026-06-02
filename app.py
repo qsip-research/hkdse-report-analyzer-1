@@ -41,17 +41,15 @@ def cache_processed_data(uploaded_file):
 # ==========================================
 st.markdown("---")
 st.subheader("📂 1. 上載檔案 | Upload File")
-col_upload, col_convert = st.columns([4, 1])
-with col_upload:
-    global_file = st.file_uploader("請上載包含學校成績數據的考評局 PDF 報告", type=["pdf"], key="global_file")
-    if global_file is not None:
-        st.session_state['last_uploaded_file'] = global_file
-        st.session_state['source_pdf_name'] = global_file.name
-        st.session_state['source_pdf_bytes'] = global_file.getvalue()
+global_file = st.file_uploader("請上載包含學校成績數據的考評局 PDF 報告", type=["pdf"], key="global_file")
+if global_file is not None:
+    st.session_state['last_uploaded_file'] = global_file
+    st.session_state['source_pdf_name'] = global_file.name
+    st.session_state['source_pdf_bytes'] = global_file.getvalue()
 
-with col_convert:
-    st.markdown("")  # 間距對齐
-    if st.button("🚀 開始轉換", type="primary"):
+col_btn = st.columns([1])[0]
+with col_btn:
+    if st.button("🚀 開始轉換", type="primary", use_container_width=True):
         current_file = global_file if global_file is not None else st.session_state.get('last_uploaded_file')
         if current_file is None:
             st.warning("請先上載 PDF 檔案。")
@@ -82,7 +80,7 @@ with tab0:
         **Function:** Automatically extracts the latest year's 'Total' data.
         """)
         if os.path.exists("example3_main.png"):
-            st.image("example3_main.png", caption="總數表格示例 | Example of Total Table", use_column_width=True)
+            st.image("example3_main.png", caption="總數表格示例 | Example of Total Table")
         else:
             st.warning("⚠️ (提示: 系統未找到 example3_main.png | Image not found)")
     with col_t2:
@@ -233,7 +231,7 @@ with tab1:
         **Applicable for reports formatted like:** The table horizontally displays data such as 'Mean' and 'S.D.'.
         """)
         if os.path.exists("example1_item.png"):
-            st.image("example1_item.png", caption="項目分析表格示例 | Example of Item Analysis Table", use_column_width=True)
+            st.image("example1_item.png", caption="項目分析表格示例 | Example of Item Analysis Table")
         else:
             st.warning("⚠️ (提示: 系統未找到 example1_item.png | Image not found)")
     with col2:
@@ -249,7 +247,8 @@ with tab1:
                         st.error("❌ 無法提取數據！請確認你上載的是否為正確的「項目分析報告」。 \n *Failed to extract data! Please ensure you uploaded the correct 'Item Analysis Report'.*")
                     else:
                         st.success(f"✅ 提取成功！共獲取 {len(df_item)} 行數據。 \n *Extraction successful! {len(df_item)} rows retrieved.*")
-                        st.page_link("pages/1_custom_item_app.py", label="📌 打開自定義項目分析 app", icon="📌")
+                        if st.button("📌📌 打開自定義項目分析 app", type="primary", use_container_width=True, key="btn_item_app"):
+                            st.switch_page("pages/1_custom_item_app.py")
                         st.subheader("📋 數據概覽 | Data Preview")
                         df_item_display = df_item.drop(columns=["初始序列"]) if "初始序列" in df_item.columns else df_item
                         st.table(df_item_display.style.format(precision=2))
@@ -277,7 +276,7 @@ with tab2:
         **Applicable for reports formatted like:** The table lists the number of students for options 'A, B, C, D' and uses a ☑️ mark to indicate the correct answer.
         """)
         if os.path.exists("example2_mcq.png"):
-            st.image("example2_mcq.png", caption="多項選擇題表格示例 | Example of MCQ Analysis Table", use_column_width=True)
+            st.image("example2_mcq.png", caption="多項選擇題表格示例 | Example of MCQ Analysis Table")
         else:
             st.warning("⚠️ (提示: 系統未找到 example2_mcq.png | Image not found)")
     with col4:
@@ -293,14 +292,11 @@ with tab2:
                         st.error("❌ 無法提取數據！請確認你上載的是否為正確的「多項選擇題分析報告」。 \n *Failed to extract data! Please ensure you uploaded the correct 'MCQ Analysis Report'.*")
                     else:
                         st.success(f"✅ 提取成功！共獲取 {len(df_mcq)} 題的數據。 \n *Extraction successful! Data for {len(df_mcq)} questions retrieved. *")
-                        st.page_link("pages/2_custom_mcq_app.py", label="🎯 打開自定義 MCQ 分析 app", icon="🎯")
+                        if st.button("🎯🎯 打開自定義 MCQ 分析 app", type="primary", use_container_width=True, key="btn_mcq_app"):
+                            st.switch_page("pages/2_custom_mcq_app.py")
                         st.subheader("📋 數據概覽 | Data Preview")
                         df_mcq_display = df_mcq.drop(columns=["初始序列"]) if "初始序列" in df_mcq.columns else df_mcq
-                        st.table(
-                            df_mcq_display.style
-                                .format(precision=2)
-                                .apply(lambda col: col.map(lambda x: "background-color: #d4edda" if col.name == "Corr. Ans" else ""), axis=0)
-                        )
+                        st.table(df_mcq_display.style.format(precision=2))
                         st.download_button(
                             label="📥 下載 Excel 檔案 | Download Excel File",
                             data=convert_df_to_excel(df_mcq, "MCQ Analysis"),
