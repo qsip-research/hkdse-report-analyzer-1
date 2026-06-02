@@ -10,26 +10,9 @@ from pdf_utils import convert_df_to_excel, extract_item_analysis, extract_latest
 # ==========================================
 # 頁面設定 / Page Configuration
 # ==========================================
-st.set_page_config(page_title="HKDSE Statistical Report Data Converter | HKDSE學校統計報告 數據轉換工具", page_icon="🔁", layout="wide")
+st.set_page_config(page_title="HKDSE Statistical Report Data Converter | HKDSE學校統計報告 數據轉換工具", page_icon="🔁", layout="wide", initial_sidebar_state="collapsed")
 st.title("📊 HKDSE學校統計報告 數據轉換與分析工具")
 st.markdown("本工具將自動提取考評局 PDF 報告中的數據，並提供題目標記與分析功能。")
-
-# ==========================================
-# 頂部：共用上傳區 / Top: Global Upload
-# ==========================================
-st.markdown("---")
-st.subheader("📂 1. 上載檔案 | Upload File")
-global_file = st.file_uploader("請上載包含學校成績數據的考評局 PDF 報告", type=["pdf"], key="global_file")
-if global_file is not None:
-    st.session_state['last_uploaded_file'] = global_file
-    st.session_state['source_pdf_name'] = global_file.name
-    st.session_state['source_pdf_bytes'] = global_file.getvalue()
-
-current_file = global_file if global_file is not None else st.session_state.get('last_uploaded_file')
-st.caption("🛡️ 本工具僅在記憶體中暫存 PDF，處理後立即刪除，不會儲存至硬碟或雲端。")
-st.markdown("---")
-st.subheader("📊 2. 選擇分析模式 | Select Analysis Mode")
-
 
 # ==========================================
 # 把已處理數據存入 session_state，供其他 app 使用
@@ -54,22 +37,33 @@ def cache_processed_data(uploaded_file):
     return True
 
 # ==========================================
-# 導航入口：前處理完成後可跳轉到其他 app
+# 頂部：共用上傳區 / Top: Global Upload
 # ==========================================
-col_nav1, col_nav2 = st.columns(2)
-with col_nav1:
-    if st.button("🚀 處理檔案並啟用自定義分析 app", type="primary"):
+st.markdown("---")
+st.subheader("📂 1. 上載檔案 | Upload File")
+col_upload, col_convert = st.columns([4, 1])
+with col_upload:
+    global_file = st.file_uploader("請上載包含學校成績數據的考評局 PDF 報告", type=["pdf"], key="global_file")
+    if global_file is not None:
+        st.session_state['last_uploaded_file'] = global_file
+        st.session_state['source_pdf_name'] = global_file.name
+        st.session_state['source_pdf_bytes'] = global_file.getvalue()
+
+with col_convert:
+    st.markdown("")  # 間距對齐
+    if st.button("🚀 開始轉換", type="primary"):
+        current_file = global_file if global_file is not None else st.session_state.get('last_uploaded_file')
         if current_file is None:
             st.warning("請先上載 PDF 檔案。")
         else:
-            with st.spinner("正在處理資料並準備自定義分析 app..."):
+            with st.spinner("正在處理資料..."):
                 cache_processed_data(current_file)
-            st.success("已完成資料處理。現在可打開下方兩個獨立 app。")
-with col_nav2:
-    st.caption("完成一次前處理後，自定義項目分析與自定義 MCQ 分析會直接使用已處理好的資料。")
+            st.success("✅ 轉換完成！")
 
-st.page_link("pages/1_custom_item_app.py", label="打開：自定義項目分析 app", icon="📌")
-st.page_link("pages/2_custom_mcq_app.py", label="打開：自定義 MCQ 分析 app", icon="🎯")
+current_file = global_file if global_file is not None else st.session_state.get('last_uploaded_file')
+st.caption("🛡️ 本工具僅在記憶體中暫存 PDF，處理後立即刪除，不會儲存至硬碟或雲端。")
+st.markdown("---")
+
 
 # ==========================================
 # 建立主畫面三個標籤頁 (Tabs) 入口
@@ -255,8 +249,10 @@ with tab1:
                         st.error("❌ 無法提取數據！請確認你上載的是否為正確的「項目分析報告」。 \n *Failed to extract data! Please ensure you uploaded the correct 'Item Analysis Report'.*")
                     else:
                         st.success(f"✅ 提取成功！共獲取 {len(df_item)} 行數據。 \n *Extraction successful! {len(df_item)} rows retrieved.*")
+                        st.page_link("pages/1_custom_item_app.py", label="📌 打開自定義項目分析 app", icon="📌")
                         st.subheader("📋 數據概覽 | Data Preview")
-                        st.table(df_item.style.format(precision=2))
+                        df_item_display = df_item.drop(columns=["初始序列"]) if "初始序列" in df_item.columns else df_item
+                        st.table(df_item_display.style.format(precision=2))
                         st.download_button(
                             label="📥 下載 Excel 檔案 | Download Excel File",
                             data=convert_df_to_excel(df_item, "Item Analysis"),
@@ -297,8 +293,14 @@ with tab2:
                         st.error("❌ 無法提取數據！請確認你上載的是否為正確的「多項選擇題分析報告」。 \n *Failed to extract data! Please ensure you uploaded the correct 'MCQ Analysis Report'.*")
                     else:
                         st.success(f"✅ 提取成功！共獲取 {len(df_mcq)} 題的數據。 \n *Extraction successful! Data for {len(df_mcq)} questions retrieved. *")
+                        st.page_link("pages/2_custom_mcq_app.py", label="🎯 打開自定義 MCQ 分析 app", icon="🎯")
                         st.subheader("📋 數據概覽 | Data Preview")
-                        st.table(df_mcq.style.format(precision=2))
+                        df_mcq_display = df_mcq.drop(columns=["初始序列"]) if "初始序列" in df_mcq.columns else df_mcq
+                        st.table(
+                            df_mcq_display.style
+                                .format(precision=2)
+                                .apply(lambda col: col.map(lambda x: "background-color: #d4edda" if col.name == "Corr. Ans" else ""), axis=0)
+                        )
                         st.download_button(
                             label="📥 下載 Excel 檔案 | Download Excel File",
                             data=convert_df_to_excel(df_mcq, "MCQ Analysis"),

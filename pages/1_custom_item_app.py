@@ -46,10 +46,10 @@ source_name = st.session_state.get("source_pdf_name", "未命名檔案")
 st.success(f"已載入主 app 處理完成的資料：{source_name}")
 
 if not df_item_c.empty:
-    if "題號" not in df_item_c.columns:
-        df_item_c.insert(0, "題號", df_item_c.get("Item", range(1, len(df_item_c) + 1)))
     if "初始序列" not in df_item_c.columns:
         df_item_c.insert(0, "初始序列", range(1, len(df_item_c) + 1))
+    if "題號" not in df_item_c.columns:
+        df_item_c.insert(1, "題號", df_item_c.get("Item", range(1, len(df_item_c) + 1)))
 
     sel_q = None
     step1_col, step2_col = st.columns([1, 1])
@@ -233,27 +233,46 @@ if not df_item_c.empty:
 
     st.write("📊 **總覽表 (自動更新)：**")
     st.dataframe(
-        df_display.style.apply(
-            lambda col: col.map(status_cell_style),
-            subset=["Day School Attainment", "School-based Expected Attainment"],
-            axis=0
-        ),
+        df_display.style
+            .format({
+                "Your school Attem. %": "{:.1f}",
+                "Your school Mean": "{:.1f}",
+                "Your school Mean %": "{:.1%}",
+                "Your school SD": "{:.1f}",
+                "Day schools Attem. %": "{:.1f}",
+                "Day schools Mean": "{:.1f}",
+                "Day schools Mean %": "{:.1%}",
+                "Day schools SD": "{:.1f}"
+            })
+            .apply(
+                lambda col: col.map(status_cell_style),
+                subset=["Day School Attainment", "School-based Expected Attainment"],
+                axis=0
+            ),
         use_container_width=True, hide_index=True
     )
 
     st.markdown("---")
     st.info("Step 4：篩選與排序結果")
 
-    f_cols = st.columns(max(len(st.session_state.item_custom_cols), 1))
+    f_cols = st.columns(max(len(st.session_state.item_custom_cols) + 2, 2))
     active_filters = {}
     for i, col in enumerate(st.session_state.item_custom_cols):
         with f_cols[i]:
             u_vals = [x for x in df_display[col].unique() if str(x).strip()]
             active_filters[col] = st.multiselect(f"篩選 {col}", u_vals, key=f"filter_item_{col}")
+    
+    with f_cols[len(st.session_state.item_custom_cols)]:
+        attainment_vals = [x for x in df_display["Day School Attainment"].unique() if str(x).strip()]
+        active_filters["Day School Attainment"] = st.multiselect("篩選 Day School Attainment", attainment_vals, key="filter_item_attainment")
+    
+    with f_cols[len(st.session_state.item_custom_cols) + 1]:
+        expected_vals = [x for x in df_display["School-based Expected Attainment"].unique() if str(x).strip()]
+        active_filters["School-based Expected Attainment"] = st.multiselect("篩選 School-based Expected Attainment", expected_vals, key="filter_item_expected")
 
     c4, c5 = st.columns([2, 1])
     with c4:
-        sort_by = st.selectbox("排序依據", ["預設（按題號）", "Your school Mean %", "Day schools Mean %"], key="sort_item")
+        sort_by = st.selectbox("排序依據", ["預設（按題號）", "Your school Mean %", "Day schools Mean %", "Day School Attainment", "School-based Expected Attainment"], key="sort_item")
     with c5:
         sort_order = st.radio("排序方式", ["由高至低", "由低至高"], horizontal=True, key="order_item")
 
@@ -270,11 +289,22 @@ if not df_item_c.empty:
             pass
 
     st.dataframe(
-        final_df.style.apply(
-            lambda col: col.map(status_cell_style),
-            subset=["Day School Attainment", "School-based Expected Attainment"],
-            axis=0
-        ),
+        final_df.style
+            .format({
+                "Your school Attem. %": "{:.1f}",
+                "Your school Mean": "{:.1f}",
+                "Your school Mean %": "{:.1%}",
+                "Your school SD": "{:.1f}",
+                "Day schools Attem. %": "{:.1f}",
+                "Day schools Mean": "{:.1f}",
+                "Day schools Mean %": "{:.1%}",
+                "Day schools SD": "{:.1f}"
+            })
+            .apply(
+                lambda col: col.map(status_cell_style),
+                subset=["Day School Attainment", "School-based Expected Attainment"],
+                axis=0
+            ),
         use_container_width=True, hide_index=True
     )
 else:

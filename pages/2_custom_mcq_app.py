@@ -134,21 +134,16 @@ st.success(f"已載入主 app 處理完成的資料：{source_name}")
 
 if not df_mcq_c.empty:
     df_mcq_c = prepare_mcq_analysis_for_custom(df_mcq_c)
-    if "題號" not in df_mcq_c.columns:
-        df_mcq_c.insert(0, "題號", df_mcq_c.get("Question Number", range(1, len(df_mcq_c) + 1)))
     if "初始序列" not in df_mcq_c.columns:
         df_mcq_c.insert(0, "初始序列", range(1, len(df_mcq_c) + 1))
+    if "題號" not in df_mcq_c.columns:
+        df_mcq_c.insert(1, "題號", df_mcq_c.get("Question Number", range(1, len(df_mcq_c) + 1)))
 
     sel_q_mcq = None
     step1_col, step2_col = st.columns([1, 1])
 
     with step1_col:
         st.info("Step 1：建立 MCQ 自定義欄位 (最多 6 個)")
-        if st.session_state.mcq_custom_cols:
-            st.success(f"目前建立的欄位：{', '.join(st.session_state.mcq_custom_cols)}")
-        else:
-            st.warning("目前尚未建立任何 MCQ 自定義欄位。可先在此頁新增欄位名稱。")
-
         with st.form("mcq_add_field_form", clear_on_submit=True):
             new_col = st.text_input("輸入新自定義欄位名稱：", key="new_col_input_mcq")
             submitted = st.form_submit_button("➕ 新增欄位")
@@ -156,6 +151,9 @@ if not df_mcq_c.empty:
                 if new_col and new_col not in st.session_state.mcq_custom_cols and len(st.session_state.mcq_custom_cols) < 6:
                     st.session_state.mcq_custom_cols.append(new_col)
                     st.session_state.mcq_col_options_history[new_col] = []
+        
+        if st.session_state.mcq_custom_cols:
+            st.success(f"目前建立的欄位：{', '.join(st.session_state.mcq_custom_cols)}")
 
     with step2_col:
         st.info("Step 2：為每一題設定分類 (下拉聯想與新增)")
@@ -328,15 +326,30 @@ if not df_mcq_c.empty:
             your_top = str(row.get("Your school Top Option", "")).strip()
             day_top = str(row.get("Day schools Top Option", "")).strip()
             if your_top and your_top != corr_ans:
-                styles[row.index.get_loc("Your school Top Option")] = "color: #8b0000; font-weight: bold; font-style: italic"
+                styles[row.index.get_loc("Your school Top Option")] = "color: #8b0000; font-weight: bold; font-style: italic; background-color: #ffcccc"
             if day_top and day_top != corr_ans:
-                styles[row.index.get_loc("Day schools Top Option")] = "color: #8b0000; font-weight: bold; font-style: italic"
+                styles[row.index.get_loc("Day schools Top Option")] = "color: #8b0000; font-weight: bold; font-style: italic; background-color: #ffcccc"
         return styles
 
     st.write("📊 **總覽表 (自動更新)：**")
     st.dataframe(
         df_mcq_display.style
-            .format({"Your school Correct %": "{:.1f}%", "Day schools Correct %": "{:.1f}%"})
+            .format({
+                "Your school Correct %": "{:.1f}%",
+                "Day schools Correct %": "{:.1f}%",
+                "Your school A_%": "{:.1f}",
+                "Your school B_%": "{:.1f}",
+                "Your school C_%": "{:.1f}",
+                "Your school D_%": "{:.1f}",
+                "Day schools A_%": "{:.1f}",
+                "Day schools B_%": "{:.1f}",
+                "Day schools C_%": "{:.1f}",
+                "Day schools D_%": "{:.1f}"
+            })
+            .apply(
+                lambda col: col.map(lambda x: "background-color: #d4edda" if col.name == "Corr. Ans" else ""),
+                axis=0
+            )
             .apply(
                 lambda col: col.map(status_cell_style),
                 subset=["Day School Attainment", "School-based Expected Attainment"],
@@ -349,12 +362,20 @@ if not df_mcq_c.empty:
     st.markdown("---")
     st.info("Step 4：篩選與高亮分析")
 
-    f_cols_mcq = st.columns(max(len(st.session_state.mcq_custom_cols), 1))
+    f_cols_mcq = st.columns(max(len(st.session_state.mcq_custom_cols) + 2, 2))
     active_filters_mcq = {}
     for i, col in enumerate(st.session_state.mcq_custom_cols):
         with f_cols_mcq[i]:
             u_vals_mcq = [x for x in df_mcq_display[col].unique() if str(x).strip()]
             active_filters_mcq[col] = st.multiselect(f"篩選 {col}", u_vals_mcq, key=f"filter_mcq_{col}")
+    
+    with f_cols_mcq[len(st.session_state.mcq_custom_cols)]:
+        attainment_vals_mcq = [x for x in df_mcq_display["Day School Attainment"].unique() if str(x).strip()]
+        active_filters_mcq["Day School Attainment"] = st.multiselect("篩選 Day School Attainment", attainment_vals_mcq, key="filter_mcq_attainment")
+    
+    with f_cols_mcq[len(st.session_state.mcq_custom_cols) + 1]:
+        expected_vals_mcq = [x for x in df_mcq_display["School-based Expected Attainment"].unique() if str(x).strip()]
+        active_filters_mcq["School-based Expected Attainment"] = st.multiselect("篩選 School-based Expected Attainment", expected_vals_mcq, key="filter_mcq_expected")
 
     final_mcq_df = df_mcq_display.copy()
     for col, s_filters in active_filters_mcq.items():
@@ -366,7 +387,22 @@ if not df_mcq_c.empty:
     """)
     st.dataframe(
         final_mcq_df.style
-            .format({"Your school Correct %": "{:.1f}%", "Day schools Correct %": "{:.1f}%"})
+            .format({
+                "Your school Correct %": "{:.1f}%",
+                "Day schools Correct %": "{:.1f}%",
+                "Your school A_%": "{:.1f}",
+                "Your school B_%": "{:.1f}",
+                "Your school C_%": "{:.1f}",
+                "Your school D_%": "{:.1f}",
+                "Day schools A_%": "{:.1f}",
+                "Day schools B_%": "{:.1f}",
+                "Day schools C_%": "{:.1f}",
+                "Day schools D_%": "{:.1f}"
+            })
+            .apply(
+                lambda col: col.map(lambda x: "background-color: #d4edda" if col.name == "Corr. Ans" else ""),
+                axis=0
+            )
             .apply(
                 lambda col: col.map(status_cell_style),
                 subset=["Day School Attainment", "School-based Expected Attainment"],
