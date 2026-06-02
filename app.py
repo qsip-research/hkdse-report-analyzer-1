@@ -160,7 +160,7 @@ with tab0:
                             )
 
                             chart = (bar + labels).properties(height=420)
-                            st.subheader("📈 等級佔出席人數百分比柱狀圖 | Percentage of Attendance by Grade")
+                            st.subheader("📈 貴校與日校比較 - 柱形圖 | Comparison of Your school and Day schools - Bar chart")
                             st.altair_chart(chart, use_container_width=True)
                             
                             st.subheader("📊 數據表 | Data Table")
