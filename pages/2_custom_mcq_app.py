@@ -232,11 +232,12 @@ if not df_mcq_c.empty:
         df_mcq_display[col] = df_mcq_display["初始序列"].apply(lambda x: st.session_state.mcq_custom_values.get(x, {}).get(col, ""))
 
     st.markdown("---")
-    st.info("Step 3：自訂分析重點")
+    st.info("Step 3：自訂分析重點（左右並排顯示）")
 
-    tab_attainment, tab_expectation = st.tabs(["1️⃣ 正確率分類", "2️⃣ 校本預期正確率"])
+    col_attainment, col_expectation = st.columns(2)
 
-    with tab_attainment:
+    with col_attainment:
+        st.subheader("1️⃣ 科本得分率分類")
         st.write("根據全港日校考生的平均正確率，將題目分為三個等級。")
         col_cut1, col_cut2 = st.columns(2)
         with col_cut1:
@@ -253,7 +254,8 @@ if not df_mcq_c.empty:
             )
         st.caption(f"分類設定：高≥{st.session_state.mcq_cutoff_high}% | 中{st.session_state.mcq_cutoff_low}%-{st.session_state.mcq_cutoff_high}% | 低≤{st.session_state.mcq_cutoff_low}%")
 
-    with tab_expectation:
+    with col_expectation:
+        st.subheader("2️⃣ 校本預期平均得分率")
         st.write("設定本校學生在各類題目的預期正確率，用以判斷是否達到校本預期水平。")
         col_exp1, col_exp2, col_exp3 = st.columns(3)
         with col_exp1:
@@ -306,8 +308,43 @@ if not df_mcq_c.empty:
 
     df_mcq_display["School-based Expected Attainment"] = df_mcq_display.apply(get_mcq_expected_status, axis=1)
 
+    def status_cell_style(val):
+        if val == "High attainment":
+            return "background-color: #d4edda"
+        if val == "Intermediate attainment":
+            return "background-color: #e5dbf7"
+        if val == "Low attainment":
+            return "background-color: #ffe5cc"
+        if isinstance(val, str) and val.startswith("Attained"):
+            return "background-color: #fff3b3; color: #2e7d32; font-weight: bold"
+        if isinstance(val, str) and val.startswith("Below Expectation"):
+            return "background-color: #fff3b3; color: #8b0000; font-style: italic"
+        return ""
+
+    def style_mcq_row(row):
+        styles = [""] * len(row)
+        corr_ans = str(row.get("Corr. Ans", "")).replace("☑️", "").strip()
+        if corr_ans:
+            your_top = str(row.get("Your school Top Option", "")).strip()
+            day_top = str(row.get("Day schools Top Option", "")).strip()
+            if your_top and your_top != corr_ans:
+                styles[row.index.get_loc("Your school Top Option")] = "color: #8b0000; font-weight: bold; font-style: italic"
+            if day_top and day_top != corr_ans:
+                styles[row.index.get_loc("Day schools Top Option")] = "color: #8b0000; font-weight: bold; font-style: italic"
+        return styles
+
     st.write("📊 **總覽表 (自動更新)：**")
-    st.dataframe(df_mcq_display, use_container_width=True, hide_index=True)
+    st.dataframe(
+        df_mcq_display.style
+            .format({"Your school Correct %": "{:.1f}%", "Day schools Correct %": "{:.1f}%"})
+            .apply(
+                lambda col: col.map(status_cell_style),
+                subset=["Day School Attainment", "School-based Expected Attainment"],
+                axis=0
+            )
+            .apply(style_mcq_row, axis=1),
+        use_container_width=True, hide_index=True
+    )
 
     st.markdown("---")
     st.info("Step 4：篩選與高亮分析")
@@ -327,7 +364,18 @@ if not df_mcq_c.empty:
     st.markdown("""
     🔍 顏色說明：紅色 = 貴校最高選項既非正答亦不同於日校；黃色 = 非正答；藍色 = 與日校最高選項不同。
     """)
-    st.dataframe(final_mcq_df.style.apply(highlight_mcq_row, axis=1), use_container_width=True, hide_index=True)
+    st.dataframe(
+        final_mcq_df.style
+            .format({"Your school Correct %": "{:.1f}%", "Day schools Correct %": "{:.1f}%"})
+            .apply(
+                lambda col: col.map(status_cell_style),
+                subset=["Day School Attainment", "School-based Expected Attainment"],
+                axis=0
+            )
+            .apply(style_mcq_row, axis=1)
+            .apply(highlight_mcq_row, axis=1),
+        use_container_width=True, hide_index=True
+    )
 else:
     st.error("找不到可用的 MCQ 分析資料。")
 

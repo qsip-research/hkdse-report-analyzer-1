@@ -138,11 +138,12 @@ if not df_item_c.empty:
             st.rerun()
 
     st.markdown("---")
-    st.info("Step 3：自訂分析重點")
+    st.info("Step 3：自訂分析重點（左右並排顯示）")
 
-    tab_attainment, tab_expectation = st.tabs(["1️⃣ 科本得分率分類", "2️⃣ 校本預期平均得分率"])
+    col_attainment, col_expectation = st.columns(2)
 
-    with tab_attainment:
+    with col_attainment:
+        st.subheader("1️⃣ 科本得分率分類")
         st.write("根據全港日校考生的平均得分率，將題目分為三個等級。")
         col_cut1, col_cut2 = st.columns(2)
         with col_cut1:
@@ -159,7 +160,8 @@ if not df_item_c.empty:
             )
         st.caption(f"分類設定：高≥{st.session_state.item_cutoff_high}% | 中{st.session_state.item_cutoff_low}%-{st.session_state.item_cutoff_high}% | 低≤{st.session_state.item_cutoff_low}%")
 
-    with tab_expectation:
+    with col_expectation:
+        st.subheader("2️⃣ 校本預期平均得分率")
         st.write("設定本校學生在各類題目的預期得分率，用以判斷是否達到校本預期水平。")
         col_exp1, col_exp2, col_exp3 = st.columns(3)
         with col_exp1:
@@ -216,8 +218,28 @@ if not df_item_c.empty:
 
     df_display["School-based Expected Attainment"] = df_display.apply(get_expected_status, axis=1)
 
+    def status_cell_style(val):
+        if val == "High attainment":
+            return "background-color: #d4edda"
+        if val == "Intermediate attainment":
+            return "background-color: #e5dbf7"
+        if val == "Low attainment":
+            return "background-color: #ffe5cc"
+        if isinstance(val, str) and val.startswith("Attained"):
+            return "background-color: #fff3b3; color: #2e7d32; font-weight: bold"
+        if isinstance(val, str) and val.startswith("Below Expectation"):
+            return "background-color: #fff3b3; color: #8b0000; font-style: italic"
+        return ""
+
     st.write("📊 **總覽表 (自動更新)：**")
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
+    st.dataframe(
+        df_display.style.apply(
+            lambda col: col.map(status_cell_style),
+            subset=["Day School Attainment", "School-based Expected Attainment"],
+            axis=0
+        ),
+        use_container_width=True, hide_index=True
+    )
 
     st.markdown("---")
     st.info("Step 4：篩選與排序結果")
@@ -247,7 +269,14 @@ if not df_item_c.empty:
         except:
             pass
 
-    st.dataframe(final_df, use_container_width=True, hide_index=True)
+    st.dataframe(
+        final_df.style.apply(
+            lambda col: col.map(status_cell_style),
+            subset=["Day School Attainment", "School-based Expected Attainment"],
+            axis=0
+        ),
+        use_container_width=True, hide_index=True
+    )
 else:
     st.error("找不到可用的項目分析資料。")
 
